@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<!--
+  Have to do, TODOS:
+  - Score Feature
+  - Add A Force Class
+  - Add Wall Collision
+  - Oraganized code and commented
+  - Enhance the code for reusability
+  - Realistic collisions and Realistic velocity changes
+  
+  PROBABLY, TODOs:
+  - Add Power UPS
+  - Add Difficulty
+  
+  I DON'T THINk I WILL, TODOs:
+  - Make Menu
+  - Highscores
+  - Ambient Rain and some animations
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Circular Motion</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            cursor: none;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-image: radial-gradient( #51319f,#6a12ad);
+            filter: contrast(1.2);
+        }
+
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <script type="module">       
+        /**Game Setup*/
+    
+        //Setting Canvas
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+        
+        //Setting up Width and Height of Canvas
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        //Cursor object with x and y properties
+        let mouse = {
+            x: 0,
+            y: 0,
+        };
+
+        /**Game Intial Setup Variables and Constants*/
+        const gravity = 0;
+        const powerOfMouse = 15;
+
+        let cr = 200;
+        let shadowArr = []; //Stores shadow trail positions
+        
+        const pos = {
+            x: window.innerWidth / 2,
+            y: window.innerHeight / 2,
+        };
+        
+        const obj = {
+            pos: {
+                x: 0, //50
+                y: 0, //-140
+            },
+            vel: {
+                x: 100,
+                y: -100,
+            },
+            size: 10,
+            mass: 5,
+            col: "#78DA9C",
+        }
+        
+        //v = a + u ,  u = velocity.vertical  [t = 1]
+        class force {
+            constructor(_acceleration, _direction) {
+                this.direction = _direction;
+                this.acceleration = _acceleration;
+            }
+            
+            effect() {
+                const magnitude = this.acceleration;
+                velocity.vertical -= magnitude;
+            }
+        }
+
+        /**Functions*/
+        let sqrt = (val) => Math.sqrt(val)
+        let sqr = (val) => Math.pow(val, 2)
+        let mod = (val) => Math.abs(val)
+        let resultant = (vx, vy) => {
+            return sqrt(sqr(vx) + sqr(vy));
+        }
+      
+        //Equation of Circle, x^2 + y^2 = r^2
+        obj.pos.y = sqrt(sqr(cr) - sqr(obj.pos.x));
+
+        function drawSetup(t) {
+            let string = 'alive';
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#B3E9C7";
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y,cr,0,Math.PI * 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.fillStyle = "#B3E9C7";
+            
+            
+            //Origin is 0,0 Now
+            ctx.save();
+            ctx.translate(pos.x, pos.y);
+            
+            let theta = Math.atan2(obj.pos.x, obj.pos.y); 
+            let centripetalA = sqr(resultant(obj.vel.x, obj.vel.y)) / cr;                        
+        
+            if (resultant(obj.pos.x, obj.pos.y) > cr) {
+                centripetalA += 50;
+            } else if (resultant(obj.pos.x, obj.pos.y) < cr) {
+                centripetalA -= 30;
+            }
+
+            
+            if (string === "alive") {
+                ctx.fillStyle = obj.col;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(obj.pos.x, obj.pos.y);
+                ctx.stroke();
+            } else {
+                centripetalA = 0;
+            }
+
+            let a = {
+                grav: {
+                    cos: Math.cos(theta) * gravity, 
+                    sin: Math.sin(theta) * gravity 
+                },
+                centr: {
+                    sin: -Math.sin(theta) * centripetalA,
+                    cos: -Math.cos(theta) * centripetalA,
+                },
+            }
+            // console.log(a.centr.sin)
+
+            let ax = a.centr.sin;
+            let ay = a.centr.cos + gravity;
+            
+            // console.log(Math.round(ay * 1000));
+            obj.vel.x += ax * t;
+            obj.vel.y += ay * t;
+
+            // THEN update position using NEW velocity
+            obj.pos.x += obj.vel.x * t;
+            obj.pos.y += obj.vel.y * t;
+
+            drawShadowTrails();
+
+            // console.log(Math.round(theta * 180 / Math.PI))
+            let force = (Math.round(obj.mass * centripetalA / 100));
+            let forceX = (Math.round(obj.mass * ax / 100)).toFixed(1);
+            let forceY = (Math.round(obj.mass * ay / 100)).toFixed(1);
+            let centripetalX = (Math.round(obj.mass * a.centr.sin / 100)).toFixed(1);
+            let centripetalY = (Math.round(obj.mass * a.centr.cos / 100)).toFixed(1);
+            let vel = (Math.round(resultant(obj.vel.x,obj.vel.y))).toFixed(1);
+
+            ctx.fillStyle = "white";
+            ctx.font = "28px Trebuchet MS";
+            ctx.fillText("Tension Force:" + force + "N", -330, -300)
+            ctx.fillText("Time: " + Math.round((performance.now()) / 1000).toFixed(1) +"s", -20, -350)
+            ctx.fillStyle = obj.col;  
+            ctx.fillText("Tx: " + centripetalX + "N", 220, -260)
+            ctx.fillText("Ty: " + centripetalY + "N", 220, -220)
+            ctx.fillText("Fnetx: " + forceX + "N", -320, -260)
+            ctx.fillText("Fnety: " + forceY + "N", -320, -220)
+
+            ctx.fillStyle = "white";  
+            ctx.fillText("V: " + vel +"m/s", -320, -160)
+
+
+
+            ctx.fillStyle = obj.col;
+            ctx.beginPath();
+            ctx.arc(obj.pos.x, obj.pos.y, obj.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = obj.col;
+        }
+
+        
+        function drawShadowTrails() {
+            // Go over every position and draw a shadow there
+            ctx.fillStyle = 'rgb(119, 236, 162, 0.1)';
+            for (let i = shadowArr.length; i --;) {
+                ctx.beginPath();
+                ctx.arc(shadowArr[i].x, shadowArr[i].y, i * 0.5, 0, 2 * Math.PI);
+                ctx.fill();
+            }
+            
+            shadowArr.push({x: obj.pos.x -5, y: obj.pos.y +5});
+            if (shadowArr.length > 30) shadowArr.shift(); // Takes out the first element of the array if there are already a lot of positions stored
+        }
+
+        let cursor = () => {
+            ctx.lineWidth = "1";
+            ctx.strokeStyle = "#B3E9C7";
+            ctx.beginPath();
+            ctx.arc(mouse.x, mouse.y,15,0,Math.PI * 2);
+            ctx.stroke();
+        };
+
+        let lastTime = performance.now(); // Initialize outside the animation loop
+        let animId;
+        function initialize() {
+            const currentTime = performance.now();
+            const t = (currentTime - lastTime) / 1000; // Convert ms to seconds
+            lastTime = currentTime;
+
+            // Clamp dt to avoid giant steps (e.g., if tab was inactive)
+            let dt = Math.min(t, 0.1); // Cap at 100ms (optional but recommended)
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            cursor();
+            drawSetup(dt);
+            animId = requestAnimationFrame(initialize);
+        }
+
+
+        initialize();
+        window.onclick = function() {
+            cancelAnimationFrame(animId);
+        }
+        // function anim() {
+        //     ctx.save();
+        //     ctx.translate(0, 0)
+        //     ctx.fillStyle = "orange";
+        //     ctx.fillRect(obj.pos.x, obj.pos.y, 5, 5);
+        //     ctx.restore();
+        //     window.requestAnimationFrame(anim)
+        // }
+
+        // anim();
+
+        window.addEventListener("mousemove", (event) => {
+            mouse.x = event.clientX - 1;
+            mouse.y = event.clientY + 5;
+        });
+
+        
+        window.addEventListener("click", (event) => {
+            obj.vel.x += 10;
+            mouse.vel.y += 10;
+        });
+    
+        //Resizing Canvas
+        window.addEventListener("resize", (event) => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+</script>
+<script></script>
+    
+</body>
+</html>
